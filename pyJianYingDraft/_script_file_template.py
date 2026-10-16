@@ -115,14 +115,16 @@ class _ScriptFileTemplateOps:
             insert_at = self._next_track_order()
         else:
             insert_at = self._resolve_insert_index(under_track, over_track, at_index)
-        imported_track.track_order = insert_at
 
         offset_us = tim(offset)
         if offset_us != 0:
             for seg in imported_track.segments:
                 seg.target_timerange.start = max(0, seg.target_timerange.start + offset_us)
+        # 先按列表位置插入，避免新旧轨道的 track_order 相同时产生排序偏移。
+        track_list = self._list_all_tracks_in_order()
+        track_list.insert(insert_at, imported_track)
         self.imported_tracks.append(imported_track)
-        self._reindex_track_orders(self._list_all_tracks_in_order())
+        self._reindex_track_orders(track_list)
 
         material_ids = set()
         segments: List[Dict[str, Any]] = track.raw_data["segments"]

@@ -253,3 +253,66 @@ def test_import_track_supports_explicit_insert_position(tmp_path):
 
     dumped = parse_dump(target_script)
     assert [track["name"] for track in dumped["tracks"]] == ["source_text", "video"]
+
+
+@pytest.fixture
+def _import_track_scripts(tmp_path):
+    folder = draft.DraftFolder(str(tmp_path))
+    for draft_name, track_names in [("source", ["X"]), ("target", ["A", "B"])]:
+        script = folder.create_draft(draft_name, 1920, 1080)
+        script.append_tracks([
+            draft.TrackSpec(draft.TrackType.text, name)
+            for name in track_names
+        ])
+        script.save()
+    return folder.load_template("source"), folder.load_template("target")
+
+
+@pytest.mark.parametrize(
+    ("location_parameter", "location_value", "expected_order"),
+    [
+        ("under_track", "A", ["X", "A", "B"]),
+        ("under_track", "B", ["A", "X", "B"]),
+        ("over_track", "A", ["A", "X", "B"]),
+        ("over_track", "B", ["A", "B", "X"]),
+        ("at_index", 0, ["X", "A", "B"]),
+        ("at_index", 1, ["A", "X", "B"]),
+        ("at_index", 2, ["A", "B", "X"]),
+        (None, None, ["A", "B", "X"]),
+    ],
+)
+def test_import_track_preserves_requested_position_among_imported_tracks(
+    _import_track_scripts, location_parameter, location_value, expected_order,
+):
+    source_script, target_script = _import_track_scripts
+    location = {}
+    if location_parameter is not None:
+        if isinstance(location_value, str):
+            location_value = target_script.get_imported_track(draft.TrackType.text, name=location_value)
+        location[location_parameter] = location_value
+
+    target_script.import_track(
+        source_script,
+        source_script.get_imported_track(draft.TrackType.text, name="X"),
+        **location,
+    )
+
+    assert [track["name"] for track in parse_dump(target_script)["tracks"]] == expected_order
+    assert [track.name for track in target_script.list_imported_tracks()] == expected_order
+
+
+def test_import_track_at_index_uses_full_track_order(_import_track_scripts):
+    source_script, target_script = _import_track_scripts
+    target_script.insert_track(
+        draft.TrackSpec(draft.TrackType.video, "middle"),
+        under_track=target_script.get_imported_track(draft.TrackType.text, name="B"),
+    )
+
+    target_script.import_track(
+        source_script,
+        source_script.get_imported_track(draft.TrackType.text, name="X"),
+        at_index=2,
+    )
+
+    assert [track["name"] for track in parse_dump(target_script)["tracks"]] == ["A", "middle", "X", "B"]
+    assert [track.name for track in target_script.list_imported_tracks()] == ["A", "X", "B"]
