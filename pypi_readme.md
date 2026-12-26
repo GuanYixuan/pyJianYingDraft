@@ -7,6 +7,8 @@
 
 > 📢 欢迎加入[Discord服务器](https://discord.gg/WfHgGQvhyW)进行用法或新功能的讨论
 
+> ▶ 免配置在线试跑：直接在浏览器[生成 pyJianYingDraft 剪映草稿](https://socialistic.ai/zh/skill/pyjianyingdraft-a546f3?utm_source=github&utm_medium=readme&utm_campaign=20261223-year-end-seasonal-needs-tools&utm_content=hyperlink)（沙箱输出 `draft_content.json` 等草稿文件，仍需下载后在本地剪映打开导出）
+
 ## 使用思路
 ![使用思路](https://github.com/GuanYixuan/pyJianYingDraft/raw/main/readme_assets/%E4%BD%BF%E7%94%A8%E6%80%9D%E8%B7%AF.jpg)
 
