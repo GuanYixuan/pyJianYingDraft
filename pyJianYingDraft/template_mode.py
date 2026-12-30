@@ -161,6 +161,7 @@ class ImportedMediaTrack(EditableTrack):
         if new_duration < seg.duration:
             if shrink == ShrinkMode.cut_head:
                 seg.start += delta_duration
+                seg.duration -= delta_duration
             elif shrink == ShrinkMode.cut_tail:
                 seg.duration -= delta_duration
             elif shrink == ShrinkMode.cut_tail_align:
@@ -181,6 +182,7 @@ class ImportedMediaTrack(EditableTrack):
                 if mode == ExtendMode.extend_head:
                     if seg.start - delta_duration >= prev_seg_end:
                         seg.start -= delta_duration
+                        seg.duration += delta_duration
                         success_flag = True
                 elif mode == ExtendMode.extend_tail:
                     if seg.target_timerange.end + delta_duration <= next_seg_start:

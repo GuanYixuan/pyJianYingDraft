@@ -4,8 +4,8 @@ from pathlib import Path
 import pyJianYingDraft as draft
 import pytest
 
-from pyJianYingDraft.exceptions import DraftContentLoadFailed
-from tests.helpers import parse_dump
+from pyJianYingDraft.exceptions import DraftContentLoadFailed, ExtensionFailed
+from tests.helpers import fake_audio_material, fake_video_material, parse_dump
 
 
 def _create_template_draft(tmp_path: Path, draft_name: str) -> Path:
@@ -316,3 +316,64 @@ def test_import_track_at_index_uses_full_track_order(_import_track_scripts):
 
     assert [track["name"] for track in parse_dump(target_script)["tracks"]] == ["A", "middle", "X", "B"]
     assert [track.name for track in target_script.list_imported_tracks()] == ["A", "X", "B"]
+
+
+@pytest.fixture(params=[
+    (draft.TrackType.video, draft.VideoSegment, fake_video_material),
+    (draft.TrackType.audio, draft.AudioSegment, fake_audio_material),
+], ids=["video", "audio"])
+def _media_template(tmp_path, request):
+    track_type, segment_type, make_material = request.param
+    folder = draft.DraftFolder(str(tmp_path))
+    script = folder.create_draft("media", 1920, 1080)
+    script.append_track(draft.TrackSpec(track_type, "media"))
+    for start in (5, 10):
+        material = make_material(material_id=f"original-{start}")
+        script.add_segment(segment_type(material, draft.trange_seconds(start, duration=4)), "media")
+    script.save()
+
+    template = folder.load_template("media")
+    track = template.get_imported_track(track_type, index=0)
+    return template, track, make_material(material_id="replacement", duration=10_000_000)
+
+
+@pytest.mark.parametrize(
+    ("index", "duration", "expected_start"),
+    [(0, 2, 7), (0, 6, 3), (0, 9, 0), (1, 5, 9)],
+)
+def test_replace_material_by_seg_preserves_end_when_adjusting_head(
+    _media_template, index, duration, expected_start,
+):
+    script, track, material = _media_template
+    source = draft.trange_seconds(1, duration=duration)
+    original_end = track.segments[index].end
+    neighbor = track.segments[1 - index].target_timerange.export_json()
+
+    script.replace_material_by_seg(
+        track, index, material, source,
+        handle_shrink=draft.ShrinkMode.cut_head,
+        handle_extend=draft.ExtendMode.extend_head,
+    )
+
+    assert track.segments[index].end == original_end
+    segments = parse_dump(script)["tracks"][0]["segments"]
+    assert segments[index]["target_timerange"] == draft.trange_seconds(expected_start, duration=duration).export_json()
+    assert segments[index]["source_timerange"] == draft.trange_seconds(1, duration=duration).export_json()
+    assert segments[1 - index]["target_timerange"] == neighbor
+
+
+def test_replace_material_by_seg_extend_head_respects_previous_segment(_media_template):
+    script, track, material = _media_template
+    with pytest.raises(ExtensionFailed):
+        script.replace_material_by_seg(track, 1, material, handle_extend=draft.ExtendMode.extend_head)
+
+    assert track.segments[1].target_timerange == draft.trange_seconds(10, end=14)
+    script.replace_material_by_seg(
+        track, 1, material,
+        handle_extend=[draft.ExtendMode.extend_head, draft.ExtendMode.cut_material_tail],
+    )
+
+    segment = track.segments[1]
+    assert segment.material_id == material.material_id
+    assert segment.target_timerange == draft.trange_seconds(10, end=14)
+    assert segment.source_timerange == draft.trange_seconds(0, duration=4)
