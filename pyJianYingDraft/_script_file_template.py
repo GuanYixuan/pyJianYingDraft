@@ -99,6 +99,7 @@ class _ScriptFileTemplateOps:
             source_file (`ScriptFile`): 源文件，包含要导入的轨道
             track (`EditableTrack`): 要导入的轨道, 可通过`get_imported_track`方法获取.
             offset (`str | int`, optional): 轨道的时间偏移量(微秒), 可以是整数微秒值或时间字符串(如"1s"). 默认不添加偏移.
+                负偏移最多将最早的片段移至时间轴零点, 所有片段的相对位置保持不变.
             new_name (`str`, optional): 新轨道名称, 默认使用源轨道名称.
             under_track (`TrackRef` or `ImportedTrack`, optional): 导入到指定轨道的背景侧；若不提供任何定位参数，则默认追加到当前最上层
             over_track (`TrackRef` or `ImportedTrack`, optional): 导入到指定轨道的前景侧
@@ -117,9 +118,13 @@ class _ScriptFileTemplateOps:
             insert_at = self._resolve_insert_index(under_track, over_track, at_index)
 
         offset_us = tim(offset)
+        if offset_us < 0:
+            # 片段的添加顺序可能与时间顺序不同，按最早的起点限制整轨偏移量。
+            earliest_start = min((seg.start for seg in imported_track.segments), default=0)
+            offset_us = max(offset_us, -earliest_start)
         if offset_us != 0:
             for seg in imported_track.segments:
-                seg.target_timerange.start = max(0, seg.target_timerange.start + offset_us)
+                seg.start += offset_us
         # 先按列表位置插入，避免新旧轨道的 track_order 相同时产生排序偏移。
         track_list = self._list_all_tracks_in_order()
         track_list.insert(insert_at, imported_track)
@@ -145,7 +150,8 @@ class _ScriptFileTemplateOps:
                     material_ids.remove(material.get("id"))
 
         assert len(material_ids) == 0, "未找到以下素材: %s" % material_ids
-        self.duration = max(self.duration, track.end_time)
+        latest_end = max((seg.end for seg in imported_track.segments), default=0)
+        self.duration = max(self.duration, latest_end)
 
         return self
 

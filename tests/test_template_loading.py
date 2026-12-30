@@ -338,6 +338,83 @@ def _media_template(tmp_path, request):
 
 
 @pytest.mark.parametrize(
+    ("offset", "expected_starts", "expected_duration"),
+    [
+        ("5s", (10, 15), 19),
+        (0, (5, 10), 14),
+        (-2_000_000, (3, 8), 12),
+        ("-5s", (0, 5), 9),
+        ("-12s", (0, 5), 9),
+    ],
+)
+def test_import_track_shifts_all_segments_together(_media_template, offset, expected_starts, expected_duration):
+    source, track, _ = _media_template
+    target = draft.ScriptFile(1920, 1080, 30, True)
+
+    target.import_track(source, track, offset=offset)
+
+    dumped = parse_dump(target)
+    assert target.duration == dumped["duration"] == expected_duration * 1_000_000
+    assert [seg["target_timerange"] for seg in dumped["tracks"][0]["segments"]] == [
+        draft.trange_seconds(start, duration=4).export_json() for start in expected_starts
+    ]
+    assert [seg.start for seg in track.segments] == [5_000_000, 10_000_000]
+
+
+def test_import_track_preserves_longer_target_duration(_media_template):
+    source, track, _ = _media_template
+    target = draft.ScriptFile(1920, 1080, 30, True)
+    target.append_track(draft.TrackSpec(draft.TrackType.text, "title"))
+    target.add_segment(draft.TextSegment("标题", draft.trange_seconds(0, end=20)), "title")
+
+    target.import_track(source, track, offset="5s")
+
+    assert target.duration == 20_000_000
+
+
+def test_import_empty_track_with_offset_does_not_extend_draft(_import_track_scripts):
+    source, target = _import_track_scripts
+    target.import_track(source, source.get_imported_track(draft.TrackType.text, name="X"), offset="5s")
+
+    assert target.duration == 0
+
+
+def test_import_track_uses_timeline_bounds_regardless_of_segment_order(tmp_path):
+    folder = draft.DraftFolder(str(tmp_path))
+    script = folder.create_draft("source", 1920, 1080)
+    script.append_track(draft.TrackSpec(draft.TrackType.audio, "audio"))
+    for start in (10, 5):
+        material = fake_audio_material(material_id=str(start))
+        script.add_segment(draft.AudioSegment(material, draft.trange_seconds(start, duration=4)), "audio")
+    script.save()
+
+    source = folder.load_template("source")
+    target = draft.ScriptFile(1920, 1080, 30, True)
+    target.import_track(source, source.get_imported_track(draft.TrackType.audio, index=0), offset="-12s")
+
+    imported = target.get_imported_track(draft.TrackType.audio, index=0)
+    assert sorted(seg.start for seg in imported.segments) == [0, 5_000_000]
+    assert target.duration == 9_000_000
+
+
+def test_import_track_can_append_tracks_at_current_duration(tmp_path):
+    folder = draft.DraftFolder(str(tmp_path))
+    target = draft.ScriptFile(1920, 1080, 30, True)
+    for duration in (4, 3, 2):
+        name = str(duration)
+        script = folder.create_draft(name, 1920, 1080)
+        script.append_track(draft.TrackSpec(draft.TrackType.audio, name))
+        material = fake_audio_material(material_id=name)
+        script.add_segment(draft.AudioSegment(material, draft.trange_seconds(0, duration=duration)), name)
+        script.save()
+        source = folder.load_template(name)
+        target.import_track(source, source.get_imported_track(draft.TrackType.audio, index=0), offset=target.duration)
+
+    assert [track.start_time for track in target.list_imported_tracks()] == [0, 4_000_000, 7_000_000]
+    assert target.duration == 9_000_000
+
+
+@pytest.mark.parametrize(
     ("index", "duration", "expected_start"),
     [(0, 2, 7), (0, 6, 3), (0, 9, 0), (1, 5, 9)],
 )
