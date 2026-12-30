@@ -154,6 +154,8 @@ class ImportedMediaTrack(EditableTrack):
                           shrink: ShrinkMode, extend: List[ExtendMode]) -> None:
         """处理素材替换的时间范围变更"""
         seg = self.segments[seg_index]
+        # 避免在裁剪素材尾部时修改调用方传入的Timerange，或与片段共享同一实例
+        src_timerange = deepcopy(src_timerange)
         new_duration = src_timerange.duration
 
         # 时长变短

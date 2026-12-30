@@ -246,6 +246,9 @@ class _ScriptFileTemplateOps:
         track.segments[segment_index].material_id = material.material_id
         self.add_material(material)
 
+        latest_end = max((seg.end for seg in track.segments), default=0)
+        self.duration = max(self.duration, latest_end)
+
         return self
 
     def replace_text(
