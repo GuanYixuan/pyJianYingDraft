@@ -228,7 +228,7 @@ class _ScriptFileSegmentOps:
                 if clip_settings is not None:
                     seg.clip_settings = deepcopy(clip_settings)
             else:
-                seg = TextSegment(text, t_range, style=text_style, clip_settings=clip_settings)
+                seg = TextSegment(text, t_range, style=deepcopy(text_style), clip_settings=deepcopy(clip_settings))
             self.add_segment(seg, track_name)
 
         index = 0
