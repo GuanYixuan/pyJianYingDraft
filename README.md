@@ -671,7 +671,7 @@ script.add_filter(FilterType.哈苏蓝, trange(0, script.duration),
 ```
 
 #### 添加片段动画
-添加动画使用的方法是`segment.add_animation()`，其仅接收一个动画类型作为参数，动画的持续时间由其默认值决定。若需要添加多个动画，可对同一个片段调用多次该方法。
+添加动画使用的方法是`segment.add_animation(animation_type, duration=None)`。`duration`为可选的动画持续时间（单位为微秒，或`tim()`可解析的时间字符串），不指定时使用对应动画类型的默认时长；时长超过片段自身时长时会被截断为片段时长，对于视频片段，负的时长会引发`ValueError`。若需要添加多个动画，可对同一个片段调用多次该方法。
 
 > ℹ 为**文本片段**同时设置循环动画和入出场动画时, 请**先添加出入场动画再添加循环动画**
 
@@ -681,6 +681,13 @@ from pyJianYingDraft import TextIntro, TextOutro, TextLoopAnim
 
 text_seg.add_animation(TextIntro.复古打字机).add_animation(TextOutro.弹簧)
 text_seg.add_animation(TextLoopAnim.色差故障)  # 注意：循环动画必须在出入场动画之后添加
+```
+
+以下是为一个视频片段设置出场动画时长的例子：
+```python
+from pyJianYingDraft import OutroType
+
+video_seg.add_animation(OutroType.渐隐, "2s")
 ```
 
 ### 文本及字幕
