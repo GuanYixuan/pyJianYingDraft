@@ -507,6 +507,7 @@ class VideoSegment(VisualSegment):
             animation_type (`IntroType`, `OutroType`, or `GroupAnimationType`): 动画类型
             duration (`int` or `str`, optional): 动画持续时间, 单位为微秒. 若传入字符串则会调用`tim()`函数进行解析.
                 若不指定则使用动画类型定义的默认值. 理论上只适用于入场和出场动画.
+                若指定的时长超过片段自身时长, 则会被截断为片段时长(与`TextSegment.add_animation`一致).
         """
         if duration is not None:
             duration = tim(duration)
@@ -515,12 +516,15 @@ class VideoSegment(VisualSegment):
             duration = duration or animation_type.value.duration
         elif isinstance(animation_type, OutroType):
             duration = duration or animation_type.value.duration
-            start = self.target_timerange.duration - duration
         elif isinstance(animation_type, GroupAnimationType):
             start = 0
             duration = duration or self.target_timerange.duration
         else:
             raise TypeError("Invalid animation type %s" % type(animation_type))
+
+        duration = min(duration, self.target_timerange.duration)
+        if isinstance(animation_type, OutroType):
+            start = self.target_timerange.duration - duration
 
         if self.animations_instance is None:
             self.animations_instance = SegmentAnimations()
