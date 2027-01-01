@@ -1,3 +1,5 @@
+import pytest
+
 import pyJianYingDraft as draft
 
 from tests.helpers import fake_video_material, parse_dump
@@ -67,3 +69,10 @@ def test_duration_within_segment_is_unchanged():
     animation, = _animations_of(segment)
     assert animation["duration"] == 2_000_000
     assert animation["start"] == 3_000_000
+
+
+def test_negative_duration_is_rejected():
+    segment = draft.VideoSegment(fake_video_material(), draft.trange("0s", "2s"))
+
+    with pytest.raises(ValueError):
+        segment.add_animation(draft.IntroType.动感放大, "-1s")

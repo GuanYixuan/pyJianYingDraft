@@ -522,6 +522,8 @@ class VideoSegment(VisualSegment):
         else:
             raise TypeError("Invalid animation type %s" % type(animation_type))
 
+        if duration < 0:
+            raise ValueError("Invalid animation duration %d" % duration)
         duration = min(duration, self.target_timerange.duration)
         if isinstance(animation_type, OutroType):
             start = self.target_timerange.duration - duration
